@@ -11,7 +11,7 @@ from rfdetr import RFDETRNano
 from rfdetr.assets.coco_classes import COCO_CLASSES
 from trackers import ByteTrackTracker
 
-SECONDS = 20
+SECONDS = int(sys.argv[2]) if len(sys.argv) > 2 else 20
 TARGET_FPS = 5
 
 camera = sys.argv[1]
@@ -25,7 +25,9 @@ shutil.rmtree(out_dir, ignore_errors=True)
 out_dir.mkdir(parents=True)
 
 detector = RFDETRNano()
-tracker = ByteTrackTracker(frame_rate=fps / step)
+tracker = ByteTrackTracker(frame_rate=fps / step,
+                           track_activation_threshold=0.5,
+                           high_conf_det_threshold=0.5)
 writer, rows = None, []
 start = time.perf_counter()
 
