@@ -1,5 +1,7 @@
 # Re-ID Workbench: cross-camera person re-identification
 
+**[▶ Watch the demo video](https://youtu.be/1b5Wv4uT74s)**
+
 Pick a person seen on one camera and get a ranked list of similar-looking
 people from another camera's video. A human confirms or rejects each one.
 
