@@ -15,7 +15,7 @@ SECONDS = int(sys.argv[2]) if len(sys.argv) > 2 else 20
 TARGET_FPS = 5
 
 camera = sys.argv[1]
-video = next(Path("data/meva").glob(f"*.{camera}.*.avi"))
+video = next(Path("data/meva").glob(f"*.{camera}.*"))
 cap = cv2.VideoCapture(str(video))
 fps = cap.get(cv2.CAP_PROP_FPS) or 30
 step = max(1, round(fps / TARGET_FPS))

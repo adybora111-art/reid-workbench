@@ -18,3 +18,8 @@ button { font:inherit; color:inherit; cursor:pointer; background:var(--card); bo
 .pick { padding:0; border:3px solid transparent; background:none; text-align:left; }
 .pick[aria-pressed="true"] { border-color:var(--mark); }
 button:focus-visible, select:focus-visible { outline:3px solid var(--mark); outline-offset:2px; }
+.upload { display:flex; flex-wrap:wrap; gap:14px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+.upload input { margin-left:6px; font:inherit; }
+.upload input[type="number"] { width:80px; }
+.upload button { padding:6px 14px; }
+.upload p { margin:0; flex-basis:100%; }

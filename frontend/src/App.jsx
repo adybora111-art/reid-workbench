@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Upload from "./Upload.jsx";
 
 async function api(path, options) {
   const response = await fetch("/api" + path, options);
@@ -96,6 +97,7 @@ export default function App() {
         {cameraMenu("Find a person from", from, setFrom)}
         {cameraMenu("Search in", to, setTo)}
       </header>
+      <Upload onDone={() => api("/cameras").then(setCameras).catch(fail)} />
       {error && <p className="error" role="alert">{error}</p>}
 
       <section className="results">
@@ -129,10 +131,9 @@ export default function App() {
       <h2>People tracked on {from}</h2>
       <div className="grid">
         {tracks.map((t) => (
-            
           <button key={t.id} className="pick" aria-pressed={selected?.id === t.id} onClick={() => { setSelected(t); window.scrollTo(0, 0); }}>
             <Person track={t} />
-            </button>
+          </button>
         ))}
       </div>
     </main>

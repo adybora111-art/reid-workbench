@@ -8,8 +8,10 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from reid.db import connect
+from reid.upload import router
 
 app = FastAPI(title="Re-ID Workbench")
+app.include_router(router)
 
 TRACKS = """SELECT t.id, v.camera, t.track_no, t.first_s, t.last_s,
                    t.embedding, t.model_version, t.video_id

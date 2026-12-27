@@ -11,7 +11,7 @@ from reid.embedder import PersonEmbedder
 
 camera = sys.argv[1]
 folder = Path("data/tracks") / camera
-video = next(Path("data/meva").glob(f"*.{camera}.*.avi"))
+video = next(Path("data/meva").glob(f"*.{camera}.*"))
 fps = cv2.VideoCapture(str(video)).get(cv2.CAP_PROP_FPS) or 30
 
 with open(folder / "tracks.csv") as f:

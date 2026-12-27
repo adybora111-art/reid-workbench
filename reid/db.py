@@ -54,7 +54,7 @@ def file_hash(path):
 
 
 def import_camera(conn, camera):
-    video = next(Path("data/meva").glob(f"*.{camera}.*.avi"))
+    video = next(Path("data/meva").glob(f"*.{camera}.*"))
     saved = np.load(Path("data/tracks") / camera / "embeddings.npz")
     sha = file_hash(video)
     if conn.execute("SELECT 1 FROM videos WHERE sha256 = ?",
