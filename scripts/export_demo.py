@@ -31,12 +31,33 @@ img{display:block;width:100%;height:130px;object-fit:contain;background:#05070b;
 .matches{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}
 figure{margin:0;background:#131a26;border:2px solid transparent;border-radius:12px;padding:6px}
 figure img{height:250px}figure.query{border-color:#f5b740}
+header{display:flex;gap:14px;align-items:center;flex-wrap:wrap}header svg{width:52px;height:52px}header div{margin-right:auto}
+.cta{display:inline-block;background:#f5b740;color:#0b0f17;border-radius:9px;padding:8px 16px;font-weight:700;text-decoration:none}
+section{background:#131a26;border:1px solid #27334a;border-radius:16px;padding:20px;margin:20px 0}
+iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.steps div{background:#1a2333;border-radius:10px;padding:14px}.steps b{display:block;color:#f5b740}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;border-bottom:1px solid #27334a}
 </style></head><body><main>
-<h1>Re-ID Workbench</h1>
-<p>Cross-camera person search with human review.</p>
-<p class="note"><b>Read-only demo with precomputed results.</b> Matches were produced
-offline by the models. Uploading and live processing are in the
-<a href="https://github.com/adybora111-art/reid-workbench">full app on GitHub</a>.</p>
+<header>
+<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f5b740"/><g fill="none" stroke="#0b0f17" stroke-width="4.5" stroke-linecap="round"><path d="M12 22v-10h10M42 12h10v10M52 42v10H42M22 52H12V42"/><circle cx="32" cy="25" r="6"/><path d="M21 45c1-8 6-11 11-11s10 3 11 11"/></g></svg>
+<div><h1>Re-ID Workbench</h1><small>Cross-camera person search with human review</small></div>
+<a class="cta" href="https://github.com/adybora111-art/reid-workbench">Code on GitHub</a></header>
+<section><h2>Watch the full app: upload, processing and search</h2>
+<iframe src="https://www.youtube-nocookie.com/embed/vus5p6KeFd8" title="Full app demo video" allowfullscreen></iframe></section>
+<section><h2>How it works</h2><div class="steps">
+<div><b>1. Detect</b>RF-DETR finds people in each sampled video frame.</div>
+<div><b>2. Track</b>ByteTrack follows each person across frames.</div>
+<div><b>3. Embed</b>OSNet turns each track into 512 numbers.</div>
+<div><b>4. Review</b>Cosine similarity ranks candidates. A human decides.</div></div>
+<p>Full app: Python, PyTorch, FastAPI, SQLite and React. It runs on a laptop CPU.</p></section>
+<section><h2>Measured results</h2><div class="scroll"><table>
+<tr><th>OSNet model (Market-1501)</th><th>Rank-1</th><th>mAP</th></tr>
+<tr><td>Pretrained, used by the app</td><td>69.8%</td><td>43.3%</td></tr>
+<tr><td>Fine-tuned experiment</td><td>93.7%</td><td>82.9%</td></tr></table></div>
+<p>On a one-person test with real footage from other cameras, the fine-tuned model did worse, so the app keeps the pretrained one.</p></section>
+<p class="note"><b>Interactive demo with precomputed results.</b> Explore real matches below.
+This web page does not upload or process video; the video above shows that in the full app.</p>
 <h2>1. Pick a person</h2>
 <button id="example">Show an example</button> <span id="tabs"></span>
 <div class="people" id="people"></div>
