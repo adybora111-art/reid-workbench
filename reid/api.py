@@ -51,12 +51,22 @@ def list_tracks(camera: str):
 
 
 @app.get("/search")
-def search(track_id: int, camera: str, limit: int = 5):
+def search(track_id: int, camera: str | None = None, limit: int = 8,
+           cameras: str | None = None):
     q = get_track(track_id)
     q_vector = np.frombuffer(q[5], np.float32)
-    # Only compare vectors that came from the same model
-    rows = query(TRACKS + " WHERE v.camera = ? AND t.model_version = ?"
-                 " AND t.id != ?", (camera, q[6], track_id))
+    # Only compare vectors that came from the same model.
+    # With no camera given, search every other video.
+    where, args = " WHERE t.model_version = ? AND t.id != ?", [q[6], track_id]
+    if camera:
+        where, args = where + " AND v.camera = ?", args + [camera]
+    else:
+        where, args = where + " AND t.video_id != ?", args + [q[7]]
+    if cameras is not None:  # only the cameras in the current case
+        names = cameras.split(",")
+        where += f" AND v.camera IN ({','.join('?' * len(names))})"
+        args += names
+    rows = query(TRACKS + where, args)
     results = []
     for r in rows:
         # In one video, a person can't be two tracks at the same time

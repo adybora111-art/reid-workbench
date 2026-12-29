@@ -87,7 +87,7 @@ def test_importing_the_same_video_twice_adds_nothing(client):
     ("bad.name", "v.mp4", 400),   # unsafe camera name
     ("C", "notes.txt", 400),      # not a video type
     ("C", "broken.mp4", 400),     # unreadable video
-    ("A", "v.mp4", 409),          # name already used
+    ("A", "v.mp4", 409),          # name used by other footage
 ])
 def test_bad_uploads_are_rejected(client, camera, filename, status):
     response = client.post("/upload", data={"camera": camera},
@@ -105,3 +105,15 @@ def test_failed_processing_cleans_up(client, monkeypatch, tmp_path):
     upload.run_job("C", video, 5)
     assert upload.jobs["C"]["state"] == "failed"
     assert not video.exists()
+
+
+def test_uploading_known_footage_reuses_saved_results(client):
+    response = client.post("/upload", data={"camera": "Again"},
+                           files={"file": ("v.mp4", b"A")})
+    assert response.json()["state"] == "done"
+    assert response.json()["camera"] == "A"
+
+
+def test_search_can_be_limited_to_the_cameras_in_a_case(client):
+    assert client.get("/search?track_id=1&cameras=A").json() == []
+    assert len(client.get("/search?track_id=1&cameras=A,B").json()) == 2

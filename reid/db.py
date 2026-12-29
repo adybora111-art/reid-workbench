@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS reviews (
 
 
 def connect(path=DB_PATH):
-    conn = sqlite3.connect(path)
+    Path(path).parent.mkdir(parents=True, exist_ok=True); conn = sqlite3.connect(path)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
     return conn

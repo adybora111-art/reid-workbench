@@ -55,29 +55,32 @@ def upload(camera: str = Form(...), seconds: int = Form(60),
     with lock:  # one video at a time keeps the laptop usable
         if any(job["state"] == "running" for job in jobs.values()):
             raise HTTPException(409, "Another video is still processing")
-        conn = connect()
-        names = {r[0].lower() for r in conn.execute("SELECT camera FROM videos")}
-        hashes = {r[0] for r in conn.execute("SELECT sha256 FROM videos")}
-        conn.close()
         VIDEO_DIR.mkdir(parents=True, exist_ok=True)
-        if camera.lower() in names or any(VIDEO_DIR.glob(f"*.{camera}.*")):
-            raise HTTPException(409, "That camera name is already used")
-
-        video = VIDEO_DIR / f"upload.{camera}.video{extension}"
-        with open(video, "wb") as out:
+        incoming = Path("data") / f"incoming{extension}"
+        with open(incoming, "wb") as out:
             shutil.copyfileobj(file.file, out)
 
-        capture = cv2.VideoCapture(str(video))
+        conn = connect()
+        names = {r[0].lower() for r in conn.execute("SELECT camera FROM videos")}
+        known = conn.execute("SELECT camera FROM videos WHERE sha256 = ?",
+                             (file_hash(incoming),)).fetchone()
+        conn.close()
+        if known:  # same footage as before: reuse the saved results
+            incoming.unlink()
+            return {"state": "done", "camera": known[0],
+                    "message": "Processed earlier, saved results loaded"}
+        if camera.lower() in names or any(VIDEO_DIR.glob(f"*.{camera}.*")):
+            incoming.unlink()
+            raise HTTPException(409, "That camera name is already used")
+
+        capture = cv2.VideoCapture(str(incoming))
         readable = capture.read()[0]
         capture.release()
-        problem = None
         if not readable:
-            problem = "That file can't be read as a video"
-        elif file_hash(video) in hashes:
-            problem = "This video has already been imported"
-        if problem:
-            video.unlink()
-            raise HTTPException(400, problem)
+            incoming.unlink()
+            raise HTTPException(400, "That file can't be read as a video")
+        video = VIDEO_DIR / f"upload.{camera}.video{extension}"
+        incoming.replace(video)
 
         jobs[camera] = {"state": "running", "message": "Starting"}
         threading.Thread(target=run_job, args=(camera, video, seconds),
