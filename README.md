@@ -93,7 +93,7 @@ review the matches. API documentation: `http://127.0.0.1:8000/docs`. These local
 
     python -m pytest -q tests
 
-14 tests cover search order, review rules, duplicate imports and upload
+17 tests cover search order, review rules, duplicate imports and upload
 handling. They do not test detection, tracking or model accuracy.
 
 ## Limitations
@@ -101,8 +101,8 @@ handling. They do not test detection, tracking or model accuracy.
 - Relies on appearance: similar or changed clothing causes errors.
 - One person can be split into several tracks.
 - CPU processing is slow: one 5-minute clip took about 15 minutes to track.
-- Upload status is lost if the server restarts.
-- No login or delete function. Run it locally only.
+- A restart stops processing; the video has to be uploaded again.
+- No login. Run it locally only.
 - Not built: time/camera-layout filtering, report export, live streams.
 - Not a certified forensic tool.
 

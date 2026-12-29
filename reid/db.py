@@ -26,6 +26,11 @@ CREATE TABLE IF NOT EXISTS tracks (
     model_version TEXT NOT NULL,
     UNIQUE (video_id, track_no, model_version)
 );
+CREATE TABLE IF NOT EXISTS jobs (
+    camera TEXT PRIMARY KEY,
+    state TEXT NOT NULL,
+    message TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS reviews (
     id INTEGER PRIMARY KEY,
     query_track_id INTEGER NOT NULL REFERENCES tracks(id),
@@ -53,9 +58,22 @@ def file_hash(path):
     return digest.hexdigest()
 
 
+def check_saved(ids, vectors, times):
+    """Stop bad data before it reaches the database."""
+    if not (len(ids) == len(vectors) == len(times) > 0):
+        raise ValueError("IDs, vectors and times must be the same length")
+    if vectors.shape[1:] != (512,) or not np.isfinite(vectors).all():
+        raise ValueError("Embeddings must be 512 finite numbers")
+    if not np.allclose(np.linalg.norm(vectors, axis=1), 1, atol=1e-3):
+        raise ValueError("Embeddings must have length 1")
+    if any(first < 0 or last < first for first, last in times):
+        raise ValueError("Invalid time range")
+
+
 def import_camera(conn, camera):
     video = next(Path("data/meva").glob(f"*.{camera}.*"))
     saved = np.load(Path("data/tracks") / camera / "embeddings.npz")
+    check_saved(saved["ids"], saved["vectors"], saved["times"])
     sha = file_hash(video)
     if conn.execute("SELECT 1 FROM videos WHERE sha256 = ?",
                     (sha,)).fetchone():

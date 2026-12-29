@@ -20,7 +20,8 @@ cap = cv2.VideoCapture(str(video))
 fps = cap.get(cv2.CAP_PROP_FPS) or 30
 step = max(1, round(fps / TARGET_FPS))
 
-out_dir = Path("data/tracks") / camera
+final_dir = Path("data/tracks") / camera
+out_dir = Path("data/tracks") / f"{camera}.partial"
 shutil.rmtree(out_dir, ignore_errors=True)
 out_dir.mkdir(parents=True)
 
@@ -57,8 +58,12 @@ for index in range(int(SECONDS * fps)):  # the loop does the counting
     if tracked.tracker_id is not None:
         for box, tid, score in zip(
                 tracked.xyxy, tracked.tracker_id, tracked.confidence):
-            box = [max(0, int(v)) for v in box]
-            x1, y1, x2, y2 = box
+            height, width = frame.shape[:2]
+            x1, x2 = (min(max(0, int(v)), width) for v in box[0::2])
+            y1, y2 = (min(max(0, int(v)), height) for v in box[1::2])
+            if x2 <= x1 or y2 <= y1:  # nothing left inside the picture
+                continue
+            box = [x1, y1, x2, y2]
             if tid == -1:  # detected but not tracked: yellow
                 draw(drawn, box, f"{score:.2f}", (0, 255, 255))
                 continue
@@ -89,6 +94,9 @@ with open(out_dir / "tracks.csv", "w", newline="") as f:
     csv.writer(f).writerows(
         [["camera", "track_id", "seconds", "x1", "y1", "x2", "y2", "score"]]
         + rows)
+
+shutil.rmtree(final_dir, ignore_errors=True)
+out_dir.rename(final_dir)
 
 print(f"Track IDs: {len({r[1] for r in rows})}")
 print(f"Total time: {time.perf_counter() - start:.0f} s")

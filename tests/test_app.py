@@ -125,3 +125,28 @@ def test_oversized_upload_is_rejected_and_removed(client, monkeypatch, tmp_path)
                            files={"file": ("v.mp4", b"x" * 100)})
     assert response.status_code == 413
     assert not (tmp_path / "data/incoming.mp4").exists()
+
+
+def test_bad_embeddings_are_not_imported(client):
+    with pytest.raises(ValueError):
+        add_camera("C", [np.ones(512, np.float32)], [(0, 1)])
+
+
+def test_job_cut_off_by_a_restart_is_reported(client, tmp_path):
+    upload.set_job("C", "running", "Detecting")
+    video = tmp_path / "data/meva/upload.C.video.mp4"
+    video.write_bytes(b"x")
+    upload.jobs.clear()  # what a restart does to the memory
+    assert client.get("/jobs/C").json()["state"] == "failed"
+    assert not video.exists()
+
+
+def test_delete_camera_removes_results_but_keeps_source_video(client, tmp_path):
+    client.post("/reviews", json={"query_track_id": 1, "candidate_track_id": 3,
+                                  "decision": "unsure"})
+    assert client.delete("/cameras/B").status_code == 200
+    assert client.get("/cameras").json() == ["A"]
+    assert client.get("/reviews").json() == []
+    assert not (tmp_path / "data/tracks/B").exists()
+    assert (tmp_path / "data/meva/a.B.r.avi").exists()
+    assert client.delete("/cameras/B").status_code == 404

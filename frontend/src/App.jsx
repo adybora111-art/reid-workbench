@@ -46,6 +46,20 @@ export default function App() {
     setSelected(null);
   }
 
+  async function deleteCamera() {
+    if (!window.confirm(`Permanently delete the saved results for ${camera}?`)) return;
+    try {
+      await api(`/cameras/${camera}`, { method: "DELETE" });
+      const rest = inCase.filter((c) => c !== camera);
+      setInCase(rest);
+      setCamera(rest[0] || "");
+      setSelected(null);
+      setReviews(await api("/reviews"));
+    } catch (e) {
+      fail(e);
+    }
+  }
+
   function newCase() {
     setInCase([]);
     setCamera("");
@@ -119,6 +133,9 @@ export default function App() {
                 {name} <span>{list.length}</span>
               </button>
             ))}
+            {inCase.includes(camera) && (
+              <button className="danger" onClick={deleteCamera}>Delete {camera}</button>
+            )}
           </nav>
           <div className="people">
             {(people[camera] || []).map((t) => (

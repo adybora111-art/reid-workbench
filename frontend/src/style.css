@@ -45,3 +45,4 @@ figure.query { border-color:var(--accent); } figure.confirmed { border-color:var
 .sightings { display:flex; flex-wrap:wrap; gap:10px; list-style:none; padding:0; }
 .sightings li { background:var(--raise); border-left:3px solid var(--ok); border-radius:8px; padding:8px 14px; }
 @media (max-width:700px) { header { position:static; } }
+nav .danger { margin-left:auto; color:var(--bad); }

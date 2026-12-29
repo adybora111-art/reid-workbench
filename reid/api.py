@@ -1,4 +1,5 @@
 """HTTP API for browsing tracks, searching and saving review decisions."""
+import shutil
 from pathlib import Path
 from typing import Literal
 
@@ -44,6 +45,31 @@ def list_cameras():
                                 " ORDER BY camera")]
 
 
+@app.delete("/cameras/{camera}")
+def delete_camera(camera: str):
+    conn = connect()
+    ids = [r[0] for r in conn.execute(
+        "SELECT id FROM videos WHERE camera = ?", (camera,))]
+    if not ids:
+        conn.close()
+        raise HTTPException(404, "No such camera")
+    with conn:
+        for video_id in ids:
+            mine = "SELECT id FROM tracks WHERE video_id = ?"
+            conn.execute(f"DELETE FROM reviews WHERE query_track_id IN ({mine})"
+                         f" OR candidate_track_id IN ({mine})",
+                         (video_id, video_id))
+            conn.execute("DELETE FROM tracks WHERE video_id = ?", (video_id,))
+            conn.execute("DELETE FROM videos WHERE id = ?", (video_id,))
+        conn.execute("DELETE FROM jobs WHERE camera = ?", (camera,))
+    conn.close()
+    shutil.rmtree(Path("data/tracks") / camera, ignore_errors=True)
+    # Remove only copies made by upload, never original source videos
+    for video in Path("data/meva").glob(f"upload.{camera}.video.*"):
+        video.unlink()
+    return {"deleted": camera}
+
+
 @app.get("/tracks")
 def list_tracks(camera: str):
     rows = query(TRACKS + " WHERE v.camera = ? ORDER BY t.track_no", (camera,))
@@ -67,15 +93,16 @@ def search(track_id: int, camera: str | None = None, limit: int = 8,
         where += f" AND v.camera IN ({','.join('?' * len(names))})"
         args += names
     rows = query(TRACKS + where, args)
-    results = []
-    for r in rows:
-        # In one video, a person can't be two tracks at the same time
-        if r[7] == q[7] and r[3] <= q[4] and r[4] >= q[3]:
-            continue
-        score = float(q_vector @ np.frombuffer(r[5], np.float32))
-        results.append({**summary(r), "score": round(score, 3)})
-    results.sort(key=lambda item: item["score"], reverse=True)
-    return results[:max(1, min(limit, 20))]
+    # In one video, a person can't be two tracks at the same time
+    rows = [r for r in rows
+            if not (r[7] == q[7] and r[3] <= q[4] and r[4] >= q[3])]
+    if not rows:
+        return []
+    # One matrix multiplication scores every candidate at once
+    scores = np.stack([np.frombuffer(r[5], np.float32) for r in rows]) @ q_vector
+    best = np.argsort(-scores)[:max(1, min(limit, 20))]
+    return [{**summary(rows[i]), "score": round(float(scores[i]), 3)}
+            for i in best]
 
 
 @app.get("/tracks/{track_id}/image")
@@ -100,6 +127,8 @@ def add_review(review: Review):
     c = get_track(review.candidate_track_id)
     if q[0] == c[0] or q[6] != c[6]:
         raise HTTPException(400, "These two tracks can't be compared")
+    if q[7] == c[7] and c[3] <= q[4] and c[4] >= q[3]:
+        raise HTTPException(400, "Two people seen at once can't be the same")
     # The server works out the score; the browser can't supply it
     score = float(np.frombuffer(q[5], np.float32)
                   @ np.frombuffer(c[5], np.float32))

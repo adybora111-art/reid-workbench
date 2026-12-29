@@ -20,6 +20,36 @@ jobs = {}  # camera -> status; kept in memory, so a restart clears it
 lock = threading.Lock()
 
 
+def set_job(camera, state, message):
+    """Keep the status in memory and in the database."""
+    jobs[camera] = {"state": state, "message": message}
+    conn = connect()
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO jobs VALUES (?, ?, ?)",
+                     (camera, state, message))
+    conn.close()
+
+
+def recover():
+    """Jobs marked running with no worker were cut off by a restart."""
+    conn = connect()
+    rows = conn.execute(
+        "SELECT camera FROM jobs WHERE state = 'running'").fetchall()
+    saved = {r[0] for r in conn.execute("SELECT camera FROM videos")}
+    conn.close()
+    for (camera,) in rows:
+        if camera in jobs:
+            continue
+        if camera in saved:
+            set_job(camera, "done", "Ready to search")
+            continue
+        for video in VIDEO_DIR.glob(f"upload.{camera}.video.*"):
+            video.unlink()
+        for name in (camera, f"{camera}.partial"):
+            shutil.rmtree(Path("data/tracks") / name, ignore_errors=True)
+        set_job(camera, "failed", "Interrupted by a restart. Upload again")
+
+
 def run_job(camera, video, seconds):
     steps = [
         ("Detecting and tracking people", ["scripts.track", camera, str(seconds)]),
@@ -31,16 +61,17 @@ def run_job(camera, video, seconds):
     try:
         with open(log_path, "w") as log:
             for message, args in steps:
-                jobs[camera] = {"state": "running", "message": message}
+                set_job(camera, "running", message)
                 subprocess.run([sys.executable, "-m", *args], check=True,
                                stdout=log, stderr=subprocess.STDOUT)
-        jobs[camera] = {"state": "done", "message": "Ready to search"}
+        set_job(camera, "done", "Ready to search")
     except Exception:
         # Remove the half-finished work so the name can be used again
         video.unlink(missing_ok=True)
         shutil.rmtree(Path("data/tracks") / camera, ignore_errors=True)
-        jobs[camera] = {"state": "failed",
-                        "message": f"Processing failed. See {log_path}"}
+        shutil.rmtree(Path("data/tracks") / f"{camera}.partial",
+                      ignore_errors=True)
+        set_job(camera, "failed", f"Processing failed. See {log_path}")
 
 
 @router.post("/upload", status_code=202)
@@ -57,6 +88,7 @@ def upload(camera: str = Form(...), seconds: int = Form(60),
     with lock:  # one video at a time keeps the laptop usable
         if any(job["state"] == "running" for job in jobs.values()):
             raise HTTPException(409, "Another video is still processing")
+        recover()
         VIDEO_DIR.mkdir(parents=True, exist_ok=True)
         incoming = Path("data") / f"incoming{extension}"
         with open(incoming, "wb") as out:
@@ -86,14 +118,19 @@ def upload(camera: str = Form(...), seconds: int = Form(60),
 
         capture = cv2.VideoCapture(str(incoming))
         readable = capture.read()[0]
+        width = capture.get(cv2.CAP_PROP_FRAME_WIDTH)
+        height = capture.get(cv2.CAP_PROP_FRAME_HEIGHT)
         capture.release()
         if not readable:
             incoming.unlink()
             raise HTTPException(400, "That file can't be read as a video")
+        if max(width, height) > 3840:
+            incoming.unlink()
+            raise HTTPException(400, "Videos above 4K are not supported")
         video = VIDEO_DIR / f"upload.{camera}.video{extension}"
         incoming.replace(video)
 
-        jobs[camera] = {"state": "running", "message": "Starting"}
+        set_job(camera, "running", "Starting")
         threading.Thread(target=run_job, args=(camera, video, seconds),
                          daemon=True).start()
     return jobs[camera]
@@ -102,5 +139,13 @@ def upload(camera: str = Form(...), seconds: int = Form(60),
 @router.get("/jobs/{camera}")
 def job_status(camera: str):
     if camera not in jobs:
+        recover()
+    if camera in jobs:
+        return jobs[camera]
+    conn = connect()
+    row = conn.execute("SELECT state, message FROM jobs WHERE camera = ?",
+                       (camera,)).fetchone()
+    conn.close()
+    if not row:
         raise HTTPException(404, "No job for that camera")
-    return jobs[camera]
+    return {"state": row[0], "message": row[1]}
