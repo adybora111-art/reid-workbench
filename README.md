@@ -1,6 +1,15 @@
 # Re-ID Workbench: cross-camera person re-identification
 
-**[▶ Watch the demo video]https://youtu.be/vus5p6KeFd8?si=LOdMs86g87lAgJiK**
+**[▶ Watch the demo video](https://youtu.be/vus5p6KeFd8)** · **[Try the interactive demo](https://adybora111-art.github.io/reid-workbench/)** (precomputed results)
+
+## Quick start (Windows)
+
+1. Install Python 3.12 (from python.org) and Node.js 22.
+2. Click **Code → Download ZIP** on this page and extract it.
+3. Double-click `start.bat`. The first run takes several minutes and needs internet.
+4. Upload videos from two cameras that you are authorised to use.
+
+If Windows Smart App Control blocks PyTorch, the app will not start.
 
 Pick a person seen on one camera and get a ranked list of similar-looking
 people from another camera's video. A human confirms or rejects each one.
