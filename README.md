@@ -86,8 +86,8 @@ Window 2:
     npm install
     npm run dev
 
-Open http://localhost:5173, upload a video for each camera, pick a person and
-review the matches. API documentation: http://127.0.0.1:8000/docs
+With both servers running on your own computer, open `http://localhost:5173`, upload a video for each camera, pick a person and
+review the matches. API documentation: `http://127.0.0.1:8000/docs`. These local addresses work only while the app is running; `start.bat` uses `http://127.0.0.1:8000`
 
 ## Tests
 
