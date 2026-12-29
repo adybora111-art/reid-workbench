@@ -117,3 +117,11 @@ def test_uploading_known_footage_reuses_saved_results(client):
 def test_search_can_be_limited_to_the_cameras_in_a_case(client):
     assert client.get("/search?track_id=1&cameras=A").json() == []
     assert len(client.get("/search?track_id=1&cameras=A,B").json()) == 2
+
+
+def test_oversized_upload_is_rejected_and_removed(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(upload, "MAX_BYTES", 10)
+    response = client.post("/upload", data={"camera": "C"},
+                           files={"file": ("v.mp4", b"x" * 100)})
+    assert response.status_code == 413
+    assert not (tmp_path / "data/incoming.mp4").exists()

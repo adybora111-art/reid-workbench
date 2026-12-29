@@ -1,11 +1,10 @@
 import sys
+from functools import cached_property
 from pathlib import Path
 
 import cv2
 import torch
 from PIL import Image
-from rfdetr import RFDETRNano
-from rfdetr.assets.coco_classes import COCO_CLASSES
 from torchvision import transforms
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,8 +14,7 @@ from osnet_ain import osnet_ain_x1_0
 
 class PersonEmbedder:
     def __init__(self):
-        # Load both models once, then reuse them
-        self.detector = RFDETRNano()
+        # The detector is loaded only if crop_person() is used
         self.model = osnet_ain_x1_0(num_classes=1, pretrained=False)
         state = torch.load(ROOT / "models" / "osnet_ain_safe.pt",
                            map_location="cpu", weights_only=True)
@@ -37,7 +35,13 @@ class PersonEmbedder:
                                  [0.229, 0.224, 0.225]),
         ])
 
+    @cached_property
+    def detector(self):
+        from rfdetr import RFDETRNano
+        return RFDETRNano()
+
     def crop_person(self, path):
+        from rfdetr.assets.coco_classes import COCO_CLASSES
         frame = cv2.imread(str(path))
         if frame is None:
             raise ValueError(f"Could not read {path}")

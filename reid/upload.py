@@ -1,4 +1,5 @@
 """Upload a video, then run tracking, embedding and import in the background."""
+import os
 import re
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ from reid.db import connect, file_hash
 router = APIRouter()
 VIDEO_DIR = Path("data/meva")
 ALLOWED = {".mp4", ".avi", ".mov", ".mkv"}
+MAX_BYTES = int(os.environ.get("REID_MAX_UPLOAD_MB", 500)) * 1024 * 1024
 jobs = {}  # camera -> status; kept in memory, so a restart clears it
 lock = threading.Lock()
 
@@ -58,7 +60,16 @@ def upload(camera: str = Form(...), seconds: int = Form(60),
         VIDEO_DIR.mkdir(parents=True, exist_ok=True)
         incoming = Path("data") / f"incoming{extension}"
         with open(incoming, "wb") as out:
-            shutil.copyfileobj(file.file, out)
+            size = 0
+            while block := file.file.read(1024 * 1024):
+                size += len(block)
+                if size > MAX_BYTES:
+                    break
+                out.write(block)
+        if size > MAX_BYTES:
+            incoming.unlink()
+            raise HTTPException(
+                413, f"Video is larger than {MAX_BYTES // 1024 // 1024} MB")
 
         conn = connect()
         names = {r[0].lower() for r in conn.execute("SELECT camera FROM videos")}

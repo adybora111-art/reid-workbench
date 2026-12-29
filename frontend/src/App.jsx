@@ -27,9 +27,12 @@ export default function App() {
 
   useEffect(() => {
     try { localStorage.setItem("case", JSON.stringify(inCase)); } catch {}
+    let current = true; // ignore a slow reply for an older case
     Promise.all(inCase.map((c) => api(`/tracks?camera=${c}`)))
-      .then((lists) => setPeople(Object.fromEntries(inCase.map((c, i) => [c, lists[i]]))))
+      .then((lists) => current &&
+        setPeople(Object.fromEntries(inCase.map((c, i) => [c, lists[i]]))))
       .catch(fail);
+    return () => { current = false; };
   }, [inCase]);
 
   useEffect(() => {
